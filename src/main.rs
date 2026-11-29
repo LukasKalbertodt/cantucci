@@ -1,7 +1,6 @@
-#![feature(array_value_iter, array_map, const_in_array_repeat_expressions)]
-#![feature(or_patterns)]
-#![feature(test)]
+#![cfg_attr(feature = "bench", feature(test))]
 
+#[cfg(feature = "bench")]
 extern crate test;
 
 #[macro_use] mod util;

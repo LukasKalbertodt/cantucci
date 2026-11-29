@@ -302,7 +302,7 @@ impl<'a, L, I> NodeEntryMut<'a, L, I> {
         };
 
         *self.node = Octnode::SubTree {
-            children: Box::new([Octnode::Leaf(None); 8]),
+            children: Box::new([const { Octnode::Leaf(None) }; 8]),
             data,
         };
 

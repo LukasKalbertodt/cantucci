@@ -11,6 +11,10 @@ edition = "2018"
 opt-level = 1
 
 
+[features]
+# Benchmarks, requires nightly.
+bench = []
+
 [dependencies]
 anyhow = "1"
 bytemuck = "1"

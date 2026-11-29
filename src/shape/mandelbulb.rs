@@ -470,7 +470,7 @@ impl Mul<Vec3> for f32 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "bench"))]
 mod bench {
     use test::{Bencher, black_box};
     use super::Vec3;

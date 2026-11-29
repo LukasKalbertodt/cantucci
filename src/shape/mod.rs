@@ -6,7 +6,7 @@ mod util;
 mod mandelbulb;
 mod sphere;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "bench"))]
 mod bench;
 
 pub use self::mandelbulb::Mandelbulb;
@@ -107,7 +107,7 @@ pub trait Shape: Sync + Send + 'static {
 
 // Some points close to the surface of the mandelbulb which are used for
 // benchmarking.
-#[cfg(test)]
+#[cfg(all(test, feature = "bench"))]
 const BENCH_POINTS: [[f32; 3]; 20] = [
     [-0.73772496, -0.002343091, -0.7382717],
     [-0.7484558, -0.8255949, -0.0026540023],
