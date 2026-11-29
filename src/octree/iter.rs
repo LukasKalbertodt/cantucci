@@ -1,5 +1,4 @@
 use super::{NodeEntry, NodeEntryMut, Octree, Span};
-use std::array::IntoIter;
 
 
 /// An iterator over *im*mutable references of nodes
@@ -26,7 +25,7 @@ impl<'a, L: 'a, I: 'a> Iterator for Iter<'a, L, I> {
     fn next(&mut self) -> Option<Self::Item> {
         self.to_visit.pop().map(|next| {
             if let Some(children) = next.children() {
-                self.to_visit.extend(IntoIter::new(children));
+                self.to_visit.extend(IntoIterator::into_iter(children));
             }
             next
         })
@@ -98,7 +97,7 @@ impl<'a, L: 'a, I: 'a> Iterator for IterMut<'a, L, I> {
             } else {
                 let span = next.span();
                 let (data, children) = next.into_inner_parts().unwrap();
-                self.to_visit.extend(IntoIter::new(children));
+                self.to_visit.extend(IntoIterator::into_iter(children));
                 IterElemMut::Inner { span, data }
             }
         })

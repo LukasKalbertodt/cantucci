@@ -1,6 +1,6 @@
 use cgmath::{prelude::*, Point3, Vector3};
 use num_cpus;
-use std::{array::IntoIter, sync::mpsc::{channel, Receiver, Sender}};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use threadpool::ThreadPool;
 
@@ -51,7 +51,7 @@ impl ShapeMesh {
         // 8² = 64 children
         let mut tree = Octree::spanning(shape.bounding_box());
         let _ = tree.root_mut().split(None);
-        for mut child in IntoIter::new(tree.root_mut().into_children().unwrap()) {
+        for mut child in IntoIterator::into_iter(tree.root_mut().into_children().unwrap()) {
             child.split(None);
         }
 

@@ -29,6 +29,7 @@ pub trait CamControl: EventHandler {
     fn update(&mut self, _delta: f32, _shape: &dyn Shape) {}
 
     /// Returns `self` as `EventHandler` trait object.
+    #[allow(dead_code)]
     fn as_event_handler(&mut self) -> &mut dyn EventHandler;
 
     /// Adjusts the internal camera to match the given one as close as

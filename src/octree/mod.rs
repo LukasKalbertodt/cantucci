@@ -1,4 +1,4 @@
-use std::{array::IntoIter, ops::Range};
+use std::ops::Range;
 
 use cgmath::Point3;
 
@@ -56,7 +56,7 @@ impl<L, I> Octree<L, I> {
     }
 
     /// Returns the root node immutably.
-    pub fn root(&self) -> NodeEntry<L, I> {
+    pub fn root(&self) -> NodeEntry<'_, L, I> {
         NodeEntry {
             node: &self.root,
             span: self.span(),
@@ -64,7 +64,7 @@ impl<L, I> Octree<L, I> {
     }
 
     /// Returns the root node mutably.
-    pub fn root_mut(&mut self) -> NodeEntryMut<L, I> {
+    pub fn root_mut(&mut self) -> NodeEntryMut<'_, L, I> {
         NodeEntryMut {
             span: self.span(),
             node: &mut self.root,
@@ -72,7 +72,7 @@ impl<L, I> Octree<L, I> {
     }
 
     /// Returns the leaf node which contains the point `p`.
-    pub fn leaf_around_mut(&mut self, p: Point3<f32>) -> Option<NodeEntryMut<L, I>> {
+    pub fn leaf_around_mut(&mut self, p: Point3<f32>) -> Option<NodeEntryMut<'_, L, I>> {
         let mut node = self.root_mut();
         if !node.span().contains(p) {
             return None;
@@ -81,7 +81,7 @@ impl<L, I> Octree<L, I> {
             if node.is_leaf() {
                 return Some(node);
             } else {
-                node = IntoIter::new(node.into_children().unwrap())
+                node = IntoIterator::into_iter(node.into_children().unwrap())
                     .find(|c| c.span().contains(p))
                     .unwrap();
             }
@@ -89,12 +89,12 @@ impl<L, I> Octree<L, I> {
     }
 
     /// Returns an iterator over *im*mutable nodes
-    pub fn iter(&self) -> Iter<L, I> {
+    pub fn iter(&self) -> Iter<'_, L, I> {
         Iter::new(self)
     }
 
     /// Returns an iterator over mutable nodes
-    pub fn iter_mut(&mut self) -> IterMut<L, I> {
+    pub fn iter_mut(&mut self) -> IterMut<'_, L, I> {
         IterMut::new(self)
     }
 }
