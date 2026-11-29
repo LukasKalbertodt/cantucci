@@ -1,7 +1,12 @@
 use lina::Point3f;
 
+mod mandelbulb;
+// The torus is currently unused, but kept as simple alternative shape.
+#[allow(dead_code)]
 mod torus;
 
+pub(crate) use self::mandelbulb::Mandelbulb;
+#[allow(unused_imports)]
 pub(crate) use self::torus::Torus;
 
 

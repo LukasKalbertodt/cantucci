@@ -17,7 +17,7 @@ use crate::{
     gpu::Gpu,
     prelude::*,
     renderer::{IMMEDIATE_SIZE, Renderer},
-    shape::{Shape, Torus},
+    shape::{Mandelbulb, Shape},
 };
 
 
@@ -102,7 +102,7 @@ impl App {
         let fly = Fly::new(orbit.camera(), window.clone());
         let control = KeySwitcher::new(orbit, fly, KeyCode::KeyF);
 
-        let shape = Box::new(Torus { major_radius: 1.0, minor_radius: 0.35 });
+        let shape = Box::new(Mandelbulb::classic());
         let renderer = Renderer::new(&gpu, &*shape);
 
         info!("Initialized app");
