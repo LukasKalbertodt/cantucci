@@ -14,11 +14,6 @@ opt-level = 1
 [profile.dev.package.x11-dl]
 debug-assertions = false
 
-
-[features]
-# Benchmarks, requires nightly.
-bench = []
-
 [dependencies]
 anyhow = "1"
 bytemuck = "1"
@@ -26,8 +21,6 @@ cgmath = "0.18.0"
 env_logger = "0.8.0"
 futures = "0.3"
 log = "0.4.0"
-num_cpus = "1.2.1"
-threadpool = "1.3.2"
 wgpu = "0.6"
 winit = "0.24"
 

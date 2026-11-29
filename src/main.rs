@@ -1,8 +1,3 @@
-#![cfg_attr(feature = "bench", feature(test))]
-
-#[cfg(feature = "bench")]
-extern crate test;
-
 #[macro_use] mod util;
 mod app;
 mod prelude;
@@ -10,8 +5,6 @@ mod camera;
 mod control;
 mod event;
 mod math;
-mod mesh;
-mod octree;
 mod shape;
 mod sky;
 mod wgpu;
