@@ -1,16 +1,16 @@
-use cgmath::{Point3, Rad, Vector3, prelude::*};
+use lina::{Point3f, Radians, SphericalDir, Vec3f, lerp};
 use winit::{
     event::WindowEvent,
     keyboard::{Key, KeyCode},
 };
 
 use super::{CamControl, HeldKeys, key_code};
-use crate::{camera::Camera, math::lerp, shape::Shape};
+use crate::{camera::Camera, shape::Shape};
 
 
 /// Maximum speed (per second) in which theta can change. Phi can change twice
 /// as fast, because its range is twice as big.
-const MAX_TURN_SPEED: Rad<f32> = Rad(1.0);
+const MAX_TURN_SPEED: f32 = 1.0;
 
 /// How slowly the maximum speed is reached. Precisely, the time (in seconds)
 /// it takes to accelerate from speed `x` to speed `(MAX_TURN_SPEED + x) / 2`.
@@ -32,7 +32,7 @@ enum Action {
 
 /// Orbital control around a fixed origin point.
 pub(crate) struct Orbit {
-    origin: Point3<f32>,
+    origin: Point3f,
     cam: Camera,
     keys: HeldKeys<Action>,
 
@@ -42,8 +42,8 @@ pub(crate) struct Orbit {
 }
 
 impl Orbit {
-    pub(crate) fn around(origin: Point3<f32>) -> Self {
-        let dir = Vector3::unit_x();
+    pub(crate) fn around(origin: Point3f) -> Self {
+        let dir = Vec3f::unit_x();
         let distance = 3.0;
 
         Self {
@@ -56,7 +56,7 @@ impl Orbit {
     }
 
     fn distance(&self) -> f32 {
-        (self.cam.position - self.origin).magnitude()
+        self.cam.position.distance_from(self.origin)
     }
 }
 
@@ -71,14 +71,14 @@ impl CamControl for Orbit {
         let factor = 1.0 - 2.0f32.powf(-delta / TURN_DELAY);
         let theta_accel = self.keys.axis(ThetaUp, ThetaDown);
         let phi_accel = self.keys.axis(PhiUp, PhiDown);
-        self.theta_speed = lerp(self.theta_speed, theta_accel * MAX_TURN_SPEED.0, factor);
-        self.phi_speed = lerp(self.phi_speed, phi_accel * MAX_TURN_SPEED.0 * 2.0, factor);
+        self.theta_speed = lerp(self.theta_speed, theta_accel * MAX_TURN_SPEED, factor);
+        self.phi_speed = lerp(self.phi_speed, phi_accel * MAX_TURN_SPEED * 2.0, factor);
 
-        let (theta, phi) = self.cam.spherical_coords();
-        self.cam.look_at_sphere(
-            theta + Rad(self.theta_speed * delta),
-            phi + Rad(self.phi_speed * delta),
-        );
+        let dir = self.cam.spherical();
+        self.cam.look_at_sphere(SphericalDir::new(
+            dir.theta + Radians(self.theta_speed * delta),
+            dir.phi + Radians(self.phi_speed * delta),
+        ));
 
         let zoom = self.keys.axis(ZoomOut, ZoomIn) * ZOOM_SPEED;
         let distance = self.distance() * 2.0f32.powf(zoom * delta);

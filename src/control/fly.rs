@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cgmath::{Rad, Vector3, prelude::*};
+use lina::{Radians, SphericalDir, Vec3f, cross, lerp, vec3};
 use winit::{
     event::{DeviceEvent, WindowEvent},
     keyboard::KeyCode,
@@ -8,7 +8,7 @@ use winit::{
 };
 
 use super::{CamControl, HeldKeys, key_code};
-use crate::{camera::Camera, math::lerp, prelude::*, shape::Shape};
+use crate::{camera::Camera, prelude::*, shape::Shape};
 
 
 /// Maximum speed (per second) in which the camera can fly around.
@@ -23,7 +23,7 @@ const FAST_MOVE_MULTIPLIER: f32 = 3.0;
 
 /// How much the angle of the look-at vector changes when the mouse moves one
 /// pixel. This is doubled for phi, as its range is twice as big.
-const TURN_PER_PIXEL: Rad<f32> = Rad(0.00025);
+const TURN_PER_PIXEL: f32 = 0.00025;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
@@ -43,12 +43,12 @@ pub(crate) struct Fly {
     keys: HeldKeys<Action>,
 
     /// Current speed (forward, left, up).
-    speed: Vector3<f32>,
+    speed: Vec3f,
 }
 
 impl Fly {
     pub(crate) fn new(cam: Camera, window: Arc<Window>) -> Self {
-        Self { cam, window, keys: HeldKeys::new(), speed: Vector3::zero() }
+        Self { cam, window, keys: HeldKeys::new(), speed: Vec3f::zero() }
     }
 }
 
@@ -60,7 +60,7 @@ impl CamControl for Fly {
     fn update(&mut self, delta: f32, shape: &dyn Shape) {
         use Action::*;
 
-        let accel = Vector3::new(
+        let accel = vec3(
             self.keys.axis(Forward, Backward),
             self.keys.axis(Left, Right),
             self.keys.axis(Up, Down),
@@ -75,8 +75,8 @@ impl CamControl for Fly {
         let distance_multiplier = (2.0 * shape.min_distance_from(self.cam.position).abs())
             .clamp(0.0005, 2.0);
 
-        let up = Vector3::unit_z();
-        let left = up.cross(self.cam.direction()).normalize();
+        let up = Vec3f::unit_z();
+        let left = cross(up, self.cam.direction()).normalized();
         let velocity = self.cam.direction() * self.speed.x + left * self.speed.y + up * self.speed.z;
         self.cam.position += distance_multiplier * speed_multiplier * delta * velocity;
     }
@@ -98,11 +98,11 @@ impl CamControl for Fly {
 
     fn device_event(&mut self, event: &DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta: (x, y) } = *event {
-            let (theta, phi) = self.cam.spherical_coords();
-            self.cam.look_at_sphere(
-                theta + TURN_PER_PIXEL * y as f32,
-                phi - TURN_PER_PIXEL * 2.0 * x as f32,
-            );
+            let dir = self.cam.spherical();
+            self.cam.look_at_sphere(SphericalDir::new(
+                dir.theta + Radians(TURN_PER_PIXEL * y as f32),
+                dir.phi - Radians(TURN_PER_PIXEL * 2.0 * x as f32),
+            ));
         }
     }
 

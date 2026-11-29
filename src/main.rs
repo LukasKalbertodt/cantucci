@@ -2,7 +2,6 @@ mod app;
 mod camera;
 mod control;
 mod gpu;
-mod math;
 mod prelude;
 mod renderer;
 mod shape;

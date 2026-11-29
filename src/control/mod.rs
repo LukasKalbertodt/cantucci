@@ -5,7 +5,9 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
 };
 
-use crate::{camera::Camera, math::lerp, shape::Shape};
+use lina::lerp;
+
+use crate::{camera::Camera, shape::Shape};
 
 mod fly;
 mod orbit;
@@ -59,11 +61,15 @@ impl<A: CamControl, B: CamControl> KeySwitcher<A, B> {
 impl<A: CamControl, B: CamControl> CamControl for KeySwitcher<A, B> {
     fn camera(&self) -> Camera {
         let (a, b) = (self.first.camera(), self.second.camera());
-        // FIXME: the lerped direction vector could be zero ...
-        Camera::new(
-            lerp(b.position, a.position, self.amount_first),
-            lerp(b.direction(), a.direction(), self.amount_first),
-        )
+        let t = self.amount_first;
+        let position = b.position + b.position.vec_to(a.position) * t;
+
+        // When interpolating between opposite directions, the result can be
+        // zero. Just use the target direction in that case.
+        let dir = lerp(b.direction(), a.direction(), t);
+        let dir = if dir.length2() < 1e-6 { a.direction() } else { dir };
+
+        Camera::new(position, dir)
     }
 
     fn update(&mut self, delta: f32, shape: &dyn Shape) {

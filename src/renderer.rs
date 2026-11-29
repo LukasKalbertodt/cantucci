@@ -1,3 +1,5 @@
+use lina::{Point3f, Vec3f};
+
 use crate::{camera::Camera, gpu::Gpu};
 
 
@@ -6,11 +8,11 @@ use crate::{camera::Camera, gpu::Gpu};
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct Immediates {
-    cam_pos: [f32; 3],
+    cam_pos: Point3f,
     tan_half_fov: f32,
-    cam_dir: [f32; 3],
+    cam_dir: Vec3f,
     aspect_ratio: f32,
-    cam_up: [f32; 3],
+    cam_up: Vec3f,
     _padding: f32,
 }
 
@@ -59,13 +61,12 @@ impl Renderer {
     }
 
     pub(crate) fn draw(&self, gpu: &Gpu, target: &wgpu::TextureView, camera: &Camera) {
-        let (dir, up) = (camera.direction(), camera.up());
         let imme = Immediates {
-            cam_pos: camera.position.into(),
+            cam_pos: camera.position,
             tan_half_fov: (FOV / 2.0).tan(),
-            cam_dir: dir.into(),
+            cam_dir: camera.direction(),
             aspect_ratio: gpu.aspect_ratio(),
-            cam_up: up.into(),
+            cam_up: camera.up(),
             _padding: 0.0,
         };
 

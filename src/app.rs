@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use cgmath::Point3;
+use lina::Point3f;
 use winit::{
     application::ApplicationHandler,
     event::{DeviceEvent, DeviceId, ElementState, KeyEvent, WindowEvent},
@@ -99,11 +99,11 @@ impl App {
         ))?;
         let renderer = Renderer::new(&gpu);
 
-        let orbit = Orbit::around(Point3::new(0.0, 0.0, 0.0));
+        let orbit = Orbit::around(Point3f::origin());
         let fly = Fly::new(orbit.camera(), window.clone());
         let control = KeySwitcher::new(orbit, fly, KeyCode::KeyF);
 
-        let shape = Box::new(Sphere::new(Point3::new(0.0, 0.0, 0.0), 1.0));
+        let shape = Box::new(Sphere::new(Point3f::origin(), 1.0));
 
         info!("Initialized app");
         Ok(Self {
