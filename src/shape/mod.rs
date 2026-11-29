@@ -1,12 +1,21 @@
 use lina::Point3f;
 
-mod sphere;
+mod torus;
 
-pub use self::sphere::Sphere;
+pub(crate) use self::torus::Torus;
 
-/// Describes a 3D object via a distance estimator (DE).
-pub trait Shape: 'static {
+
+/// A 3D object described by a distance estimator (DE), implemented both on
+/// the CPU (for e.g. camera speed) and the GPU (for rendering).
+pub(crate) trait Shape: 'static {
     /// Returns a lower bound of the distance from `p` to the closest surface
     /// point of the shape. Negative if `p` is inside the shape.
-    fn min_distance_from(&self, p: Point3f) -> f32;
+    fn de(&self, p: Point3f) -> f32;
+
+    /// WGSL source defining `fn shape_de(p: vec3f) -> f32`, the GPU version of
+    /// `de`. It can read its parameters from `imme.shape_params`.
+    fn wgsl(&self) -> &'static str;
+
+    /// Parameters passed to the shader as `imme.shape_params`.
+    fn gpu_params(&self) -> [f32; 4];
 }

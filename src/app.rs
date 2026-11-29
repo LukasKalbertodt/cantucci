@@ -17,7 +17,7 @@ use crate::{
     gpu::Gpu,
     prelude::*,
     renderer::{IMMEDIATE_SIZE, Renderer},
-    shape::{Shape, Sphere},
+    shape::{Shape, Torus},
 };
 
 
@@ -97,13 +97,13 @@ impl App {
             event_loop.owned_display_handle(),
             IMMEDIATE_SIZE,
         ))?;
-        let renderer = Renderer::new(&gpu);
 
         let orbit = Orbit::around(Point3f::origin());
         let fly = Fly::new(orbit.camera(), window.clone());
         let control = KeySwitcher::new(orbit, fly, KeyCode::KeyF);
 
-        let shape = Box::new(Sphere::new(Point3f::origin(), 1.0));
+        let shape = Box::new(Torus { major_radius: 1.0, minor_radius: 0.35 });
+        let renderer = Renderer::new(&gpu, &*shape);
 
         info!("Initialized app");
         Ok(Self {
@@ -155,7 +155,7 @@ impl App {
 
         let Some(frame) = self.gpu.next_frame()? else { return Ok(()) };
         let view = frame.texture.create_view(&Default::default());
-        self.renderer.draw(&self.gpu, &view, &self.control.camera());
+        self.renderer.draw(&self.gpu, &view, &self.control.camera(), &*self.shape);
         self.window.pre_present_notify();
         self.gpu.queue.present(frame);
 

@@ -1,6 +1,6 @@
 use lina::{Point3f, Vec3f};
 
-use crate::{camera::Camera, gpu::Gpu};
+use crate::{camera::Camera, gpu::Gpu, shape::Shape};
 
 
 /// Data passed to the shader as immediates. Has to match `Immediates` in
@@ -14,6 +14,7 @@ struct Immediates {
     aspect_ratio: f32,
     cam_up: Vec3f,
     _padding: f32,
+    shape_params: [f32; 4],
 }
 
 /// Vertical field of view in radians.
@@ -21,15 +22,19 @@ const FOV: f32 = 1.0;
 
 pub(crate) const IMMEDIATE_SIZE: u32 = size_of::<Immediates>() as u32;
 
-/// Renders the scene with a single fullscreen pass.
+/// Ray marches the scene in a single fullscreen pass.
 pub(crate) struct Renderer {
     pipeline: wgpu::RenderPipeline,
 }
 
 impl Renderer {
-    pub(crate) fn new(gpu: &Gpu) -> Self {
+    pub(crate) fn new(gpu: &Gpu, shape: &dyn Shape) -> Self {
         let device = &gpu.device;
-        let module = device.create_shader_module(wgpu::include_wgsl!("shaders/main.wgsl"));
+        let source = format!("{}\n{}", include_str!("shaders/main.wgsl"), shape.wgsl());
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("main"),
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
             bind_group_layouts: &[],
@@ -60,7 +65,13 @@ impl Renderer {
         Self { pipeline }
     }
 
-    pub(crate) fn draw(&self, gpu: &Gpu, target: &wgpu::TextureView, camera: &Camera) {
+    pub(crate) fn draw(
+        &self,
+        gpu: &Gpu,
+        target: &wgpu::TextureView,
+        camera: &Camera,
+        shape: &dyn Shape,
+    ) {
         let imme = Immediates {
             cam_pos: camera.position,
             tan_half_fov: (FOV / 2.0).tan(),
@@ -68,6 +79,7 @@ impl Renderer {
             aspect_ratio: gpu.aspect_ratio(),
             cam_up: camera.up(),
             _padding: 0.0,
+            shape_params: shape.gpu_params(),
         };
 
         let mut encoder = gpu.device.create_command_encoder(&Default::default());

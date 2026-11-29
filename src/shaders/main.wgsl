@@ -1,14 +1,27 @@
+// The shape's WGSL (defining `shape_de`) is appended to this file.
+
 struct Immediates {
     cam_pos: vec3f,
     tan_half_fov: f32,
     cam_dir: vec3f,
     aspect_ratio: f32,
     cam_up: vec3f,
+    shape_params: vec4f,
 }
 
 var<immediate> imme: Immediates;
 
 const PI: f32 = 3.14159265;
+
+const MAX_STEPS: u32 = 256u;
+const MAX_DISTANCE: f32 = 100.0;
+
+/// A ray hits the surface if the DE is smaller than this times the distance
+/// traveled, i.e. the precision is roughly proportional to the pixel size.
+const HIT_THRESHOLD: f32 = 0.0002;
+
+/// Direction towards the light.
+const LIGHT_DIR: vec3f = vec3f(0.57735, 0.57735, 0.57735);
 
 struct VertexOut {
     @builtin(position) pos: vec4f,
@@ -31,7 +44,44 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
             + in.ndc.y * imme.tan_half_fov * imme.cam_up
     );
 
-    return vec4f(sky(dir), 1.0);
+    let t = march(imme.cam_pos, dir);
+    if t < 0.0 {
+        return vec4f(sky(dir), 1.0);
+    }
+
+    return vec4f(shade(imme.cam_pos + t * dir), 1.0);
+}
+
+/// Returns the distance along the ray to the surface or -1 if nothing was hit.
+fn march(origin: vec3f, dir: vec3f) -> f32 {
+    var t = 0.0;
+    for (var i = 0u; i < MAX_STEPS && t < MAX_DISTANCE; i++) {
+        let d = shape_de(origin + t * dir);
+        if d < HIT_THRESHOLD * t {
+            return t;
+        }
+        t += d;
+    }
+    return -1.0;
+}
+
+/// Approximates the surface normal via the DE gradient (tetrahedron technique).
+fn normal(p: vec3f) -> vec3f {
+    let k = vec2f(1.0, -1.0) * 0.0001;
+    return normalize(
+        k.xyy * shape_de(p + k.xyy)
+            + k.yyx * shape_de(p + k.yyx)
+            + k.yxy * shape_de(p + k.yxy)
+            + k.xxx * shape_de(p + k.xxx)
+    );
+}
+
+fn shade(p: vec3f) -> vec3f {
+    let n = normal(p);
+    let base_color = vec3f(0.9, 0.75, 0.5);
+    let diffuse = max(dot(n, LIGHT_DIR), 0.0);
+    let ambient = 0.5 + 0.5 * n.z;
+    return base_color * (0.8 * diffuse + 0.2 * ambient);
 }
 
 fn sky(dir: vec3f) -> vec3f {

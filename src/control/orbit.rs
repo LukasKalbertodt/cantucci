@@ -1,4 +1,4 @@
-use lina::{Point3f, Radians, SphericalDir, Vec3f, lerp};
+use lina::{Point3f, Radians, SphericalDir, lerp, vec3};
 use winit::{
     event::WindowEvent,
     keyboard::{Key, KeyCode},
@@ -43,7 +43,7 @@ pub(crate) struct Orbit {
 
 impl Orbit {
     pub(crate) fn around(origin: Point3f) -> Self {
-        let dir = Vec3f::unit_x();
+        let dir = vec3(1.0, 0.0, -0.5).normalized();
         let distance = 3.0;
 
         Self {

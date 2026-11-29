@@ -72,7 +72,7 @@ impl CamControl for Fly {
         );
 
         let speed_multiplier = if self.keys.is_held(Fast) { FAST_MOVE_MULTIPLIER } else { 1.0 };
-        let distance_multiplier = (2.0 * shape.min_distance_from(self.cam.position).abs())
+        let distance_multiplier = (2.0 * shape.de(self.cam.position).abs())
             .clamp(0.0005, 2.0);
 
         let up = Vec3f::unit_z();
