@@ -12,10 +12,10 @@ pub(crate) trait Shape: 'static {
     /// point of the shape. Negative if `p` is inside the shape.
     fn de(&self, p: Point3f) -> f32;
 
-    /// WGSL source defining `fn shape_de(p: vec3f) -> f32`, the GPU version of
-    /// `de`. It can read its parameters from `imme.shape_params`.
+    /// WGSL source defining `fn shape_de(p: vec3f, params: vec4f) -> f32`, the
+    /// GPU version of `de`. `params` is the value returned by `gpu_params`.
     fn wgsl(&self) -> &'static str;
 
-    /// Parameters passed to the shader as `imme.shape_params`.
+    /// Parameters passed to `shape_de` in the shader.
     fn gpu_params(&self) -> [f32; 4];
 }

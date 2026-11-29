@@ -52,11 +52,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
     return vec4f(shade(imme.cam_pos + t * dir), 1.0);
 }
 
+fn de(p: vec3f) -> f32 {
+    return shape_de(p, imme.shape_params);
+}
+
 /// Returns the distance along the ray to the surface or -1 if nothing was hit.
 fn march(origin: vec3f, dir: vec3f) -> f32 {
     var t = 0.0;
     for (var i = 0u; i < MAX_STEPS && t < MAX_DISTANCE; i++) {
-        let d = shape_de(origin + t * dir);
+        let d = de(origin + t * dir);
         if d < HIT_THRESHOLD * t {
             return t;
         }
@@ -69,10 +73,10 @@ fn march(origin: vec3f, dir: vec3f) -> f32 {
 fn normal(p: vec3f) -> vec3f {
     let k = vec2f(1.0, -1.0) * 0.0001;
     return normalize(
-        k.xyy * shape_de(p + k.xyy)
-            + k.yyx * shape_de(p + k.yyx)
-            + k.yxy * shape_de(p + k.yxy)
-            + k.xxx * shape_de(p + k.xxx)
+        k.xyy * de(p + k.xyy)
+            + k.yyx * de(p + k.yyx)
+            + k.yxy * de(p + k.yxy)
+            + k.xxx * de(p + k.xxx)
     );
 }
 
