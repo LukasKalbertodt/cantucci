@@ -16,9 +16,9 @@ const PI: f32 = 3.14159265;
 const MAX_STEPS: u32 = 256u;
 const MAX_DISTANCE: f32 = 100.0;
 
-/// A ray hits the surface if the DE is smaller than this times the distance
-/// traveled, i.e. the precision is roughly proportional to the pixel size.
-const HIT_THRESHOLD: f32 = 0.0002;
+/// A ray hits the surface if the DE is smaller than this fraction of the
+/// pixel footprint at the current distance.
+const HIT_THRESHOLD: f32 = 0.5;
 
 /// Direction towards the light.
 const LIGHT_DIR: vec3f = vec3f(0.57735, 0.57735, 0.57735);
@@ -44,12 +44,16 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
             + in.ndc.y * imme.tan_half_fov * imme.cam_up
     );
 
-    let t = march(imme.cam_pos, dir);
+    // Approximate size of a pixel at distance 1 from the camera.
+    let pixel_size = imme.tan_half_fov * fwidth(in.ndc.y);
+
+    let t = march(imme.cam_pos, dir, pixel_size);
     if t < 0.0 {
         return vec4f(sky(dir), 1.0);
     }
 
-    return vec4f(shade(imme.cam_pos + t * dir), 1.0);
+    let eps = HIT_THRESHOLD * pixel_size * t;
+    return vec4f(shade(imme.cam_pos + t * dir, eps), 1.0);
 }
 
 fn de(p: vec3f) -> f32 {
@@ -57,11 +61,11 @@ fn de(p: vec3f) -> f32 {
 }
 
 /// Returns the distance along the ray to the surface or -1 if nothing was hit.
-fn march(origin: vec3f, dir: vec3f) -> f32 {
+fn march(origin: vec3f, dir: vec3f, pixel_size: f32) -> f32 {
     var t = 0.0;
     for (var i = 0u; i < MAX_STEPS && t < MAX_DISTANCE; i++) {
         let d = de(origin + t * dir);
-        if d < HIT_THRESHOLD * t {
+        if d < HIT_THRESHOLD * pixel_size * t {
             return t;
         }
         t += d;
@@ -69,9 +73,10 @@ fn march(origin: vec3f, dir: vec3f) -> f32 {
     return -1.0;
 }
 
-/// Approximates the surface normal via the DE gradient (tetrahedron technique).
-fn normal(p: vec3f) -> vec3f {
-    let k = vec2f(1.0, -1.0) * 0.0001;
+/// Approximates the surface normal via the DE gradient (tetrahedron technique)
+/// with step size `eps`.
+fn normal(p: vec3f, eps: f32) -> vec3f {
+    let k = vec2f(1.0, -1.0) * eps;
     return normalize(
         k.xyy * de(p + k.xyy)
             + k.yyx * de(p + k.yyx)
@@ -80,8 +85,8 @@ fn normal(p: vec3f) -> vec3f {
     );
 }
 
-fn shade(p: vec3f) -> vec3f {
-    let n = normal(p);
+fn shade(p: vec3f, eps: f32) -> vec3f {
+    let n = normal(p, eps);
     let base_color = vec3f(0.9, 0.75, 0.5);
     let diffuse = max(dot(n, LIGHT_DIR), 0.0);
     let ambient = 0.5 + 0.5 * n.z;
