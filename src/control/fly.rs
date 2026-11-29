@@ -21,9 +21,9 @@ const MOVE_DELAY: f32 = 0.05;
 /// How much faster the move speed is in fast mode.
 const FAST_MOVE_MULTIPLIER: f32 = 3.0;
 
-/// How much the angle of the look-at vector changes when the mouse moves one
-/// pixel. This is doubled for phi, as its range is twice as big.
-const TURN_PER_PIXEL: f32 = 0.00025;
+/// How much the angles of the look-at vector change (in rad) per unit of raw
+/// mouse motion.
+const TURN_PER_PIXEL: f32 = 0.0025;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
@@ -103,7 +103,7 @@ impl CamControl for Fly {
             let dir = self.cam.spherical();
             self.cam.look_at_sphere(SphericalDir::new(
                 dir.theta + Radians(TURN_PER_PIXEL * y as f32),
-                dir.phi - Radians(TURN_PER_PIXEL * 2.0 * x as f32),
+                dir.phi - Radians(TURN_PER_PIXEL * x as f32),
             ));
         }
     }

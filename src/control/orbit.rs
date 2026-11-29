@@ -30,7 +30,7 @@ const WHEEL_ZOOM_STEP: f32 = 0.15;
 const PIXELS_PER_LINE: f32 = 50.0;
 
 /// How much the angles change (in rad) when dragging the mouse by one pixel.
-const DRAG_TURN_PER_PIXEL: f32 = 0.005;
+const DRAG_TURN_PER_PIXEL: f32 = 0.003;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
