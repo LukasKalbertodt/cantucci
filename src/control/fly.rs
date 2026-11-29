@@ -120,6 +120,7 @@ impl CamControl for Fly {
     }
 
     fn on_control_loss(&mut self) {
+        self.keys.clear();
         self.window.set_cursor_visible(true);
         if let Err(e) = self.window.set_cursor_grab(CursorGrabMode::None) {
             warn!("Failed to release cursor: {e}");

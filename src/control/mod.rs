@@ -144,11 +144,15 @@ impl<A: Copy + PartialEq> HeldKeys<A> {
                 ElementState::Released => self.0.remove(&event.physical_key).is_some(),
             },
             WindowEvent::Focused(false) => {
-                self.0.clear();
+                self.clear();
                 false
             }
             _ => false,
         }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
     }
 
     pub(crate) fn is_held(&self, action: A) -> bool {
