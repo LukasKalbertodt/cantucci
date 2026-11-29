@@ -10,7 +10,7 @@
 # config
 COLS=100
 FOLDER="."
-FILES='.+\.\(rs\|toml\|sh\|vert\|tesc\|tese\|geom\|frag\|comp\)'
+FILES='.+\.\(rs\|toml\|sh\|wgsl\)'
 EXCLUDE='^\(\.\/\)?target\/.*'
 
 

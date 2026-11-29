@@ -77,7 +77,9 @@ impl CamControl for Fly {
 
         let up = Vec3f::unit_z();
         let left = cross(up, self.cam.direction()).normalized();
-        let velocity = self.cam.direction() * self.speed.x + left * self.speed.y + up * self.speed.z;
+        let velocity = self.cam.direction() * self.speed.x
+            + left * self.speed.y
+            + up * self.speed.z;
         self.cam.position += distance_multiplier * speed_multiplier * delta * velocity;
     }
 
