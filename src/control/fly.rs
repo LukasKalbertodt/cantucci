@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use lina::{Radians, SphericalDir, Vec3f, cross, lerp, vec3};
+use lina::{Radians, Vec3f, cross, lerp, vec3};
 use winit::{
     event::{DeviceEvent, WindowEvent},
     keyboard::KeyCode,
@@ -100,11 +100,10 @@ impl CamControl for Fly {
 
     fn device_event(&mut self, event: &DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta: (x, y) } = *event {
-            let dir = self.cam.spherical();
-            self.cam.look_at_sphere(SphericalDir::new(
-                dir.theta + Radians(TURN_PER_PIXEL * y as f32),
-                dir.phi - Radians(TURN_PER_PIXEL * x as f32),
-            ));
+            let mut dir = self.cam.spherical();
+            dir.theta += Radians(TURN_PER_PIXEL * y as f32);
+            dir.phi -= Radians(TURN_PER_PIXEL * x as f32);
+            self.cam.look_at_sphere(dir);
         }
     }
 

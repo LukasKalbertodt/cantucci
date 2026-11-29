@@ -1,4 +1,4 @@
-use lina::{Point3f, Radians, SphericalDir, lerp, vec3};
+use lina::{Point3f, Radians, lerp, vec3};
 use winit::{
     dpi::PhysicalPosition,
     event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
@@ -87,11 +87,10 @@ impl Orbit {
     /// Changes the view angles and moves the camera accordingly.
     fn turn(&mut self, theta: f32, phi: f32) {
         let distance = self.distance();
-        let dir = self.cam.spherical();
-        self.cam.look_at_sphere(SphericalDir::new(
-            dir.theta + Radians(theta),
-            dir.phi + Radians(phi),
-        ));
+        let mut dir = self.cam.spherical();
+        dir.theta += Radians(theta);
+        dir.phi += Radians(phi);
+        self.cam.look_at_sphere(dir);
         self.cam.position = self.origin - self.cam.direction() * distance;
     }
 }
