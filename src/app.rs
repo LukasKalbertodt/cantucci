@@ -1,106 +1,143 @@
 use std::{
-    rc::Rc,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
-use cgmath::{Point3, Rad};
+use cgmath::Point3;
 use winit::{
-    event::{Event, VirtualKeyCode, WindowEvent},
-    event_loop::{ControlFlow, EventLoop},
-    window::Window,
+    application::ApplicationHandler,
+    event::{DeviceEvent, DeviceId, ElementState, KeyEvent, WindowEvent},
+    event_loop::{ActiveEventLoop, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
+    window::{Window, WindowId},
 };
 
 use crate::{
-    camera::Projection,
-    control::{CamControl, Fly as FlyControl, KeySwitcher, Orbit as OrbitControl},
-    event::{EventHandler, EventResponse, QuitHandler},
+    control::{CamControl, Fly, KeySwitcher, Orbit},
+    gpu::Gpu,
     prelude::*,
+    renderer::{IMMEDIATE_SIZE, Renderer},
     shape::{Shape, Sphere},
-    sky::Sky,
-    wgpu::{DrawContext, Wgpu},
 };
 
 
-const WINDOW_TITLE: &'static str = "Cantucci ◕ ◡ ◕";
+const WINDOW_TITLE: &str = "Cantucci ◕ ◡ ◕";
 
-pub(crate) async fn run() -> Result<()> {
-    let event_loop = EventLoop::new();
-    debug!("Created event loop");
+pub(crate) fn run() -> Result<()> {
+    let event_loop = EventLoop::new().context("failed to create event loop")?;
+    let mut handler = Handler { app: None, error: None };
+    event_loop.run_app(&mut handler)?;
+    handler.error.map_or(Ok(()), Err)
+}
 
-    let window = Window::new(&event_loop).context("failed to open window")?;
-    window.set_title(WINDOW_TITLE);
-    // TODO: maybe chose initial dimension of the window
-    debug!("Created window");
+/// Creates the `App` once the event loop is ready and forwards events to it.
+struct Handler {
+    app: Option<App>,
+    error: Option<Error>,
+}
 
-    let mut app = App::new(Rc::new(window)).await.context("failed to initialize `App`")?;
+impl Handler {
+    fn handle(&mut self, event_loop: &ActiveEventLoop, f: impl FnOnce(&mut App) -> Result<()>) {
+        let Some(app) = &mut self.app else { return };
+        if let Err(e) = f(app) {
+            self.error = Some(e);
+            event_loop.exit();
+        }
+    }
+}
 
-    info!("Initialized app");
-    event_loop.run(move |event, _, control_flow| {
-        match event {
-            Event::MainEventsCleared => app.update(),
-            Event::RedrawRequested(_) => {
-                if let Err(e) = app.draw() {
-                    eprintln!("{:?}", e);
-                    *control_flow = ControlFlow::Exit;
-                }
-            }
-            Event::LoopDestroyed => info!("Bye :-)"),
+impl ApplicationHandler for Handler {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.app.is_some() {
+            return;
+        }
 
-            // Explicitly list all the events we don't handle (currently)
-            Event::NewEvents(_)
-            | Event::UserEvent(_)
-            | Event::Suspended
-            | Event::Resumed
-            | Event::RedrawEventsCleared => {}
-
-            // Forward window and device events to handlers.
-            event => {
-                let resp = app.handle_event(&event);
-                if resp == EventResponse::Quit {
-                    *control_flow = ControlFlow::Exit;
-                }
+        match App::new(event_loop) {
+            Ok(app) => self.app = Some(app),
+            Err(e) => {
+                self.error = Some(e.context("failed to initialize app"));
+                event_loop.exit();
             }
         }
-    });
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        self.handle(event_loop, |app| app.window_event(event_loop, event));
+    }
+
+    fn device_event(&mut self, event_loop: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
+        self.handle(event_loop, |app| {
+            app.control.device_event(&event);
+            Ok(())
+        });
+    }
 }
 
 struct App {
-    window: Rc<Window>,
-    wgpu: Wgpu,
+    window: Arc<Window>,
+    gpu: Gpu,
+    renderer: Renderer,
 
-    control: KeySwitcher<OrbitControl, FlyControl>,
+    control: KeySwitcher<Orbit, Fly>,
     fps_timer: FpsTimer,
     last_update: Instant,
 
-    sky: Sky,
     shape: Box<dyn Shape>,
 }
 
 impl App {
-    async fn new(window: Rc<Window>) -> Result<Self> {
-        let wgpu = Wgpu::new(&window).await.context("failed to initialize wgpu")?;
+    fn new(event_loop: &ActiveEventLoop) -> Result<Self> {
+        let window = event_loop
+            .create_window(Window::default_attributes().with_title(WINDOW_TITLE))
+            .context("failed to open window")?;
+        let window = Arc::new(window);
 
-        // Initialize our projection parameters.
-        let proj = Projection::new(Rad(1.0), 0.000_04..10.0, window.inner_size().into());
+        let gpu = pollster::block_on(Gpu::new(
+            window.clone(),
+            event_loop.owned_display_handle(),
+            IMMEDIATE_SIZE,
+        ))?;
+        let renderer = Renderer::new(&gpu);
 
-        let orbit = OrbitControl::around(Point3::new(0.0, 0.0, 0.0), proj);
-        let fly = FlyControl::new(orbit.camera().clone(), window.clone());
-        let switcher = KeySwitcher::new(orbit, fly, VirtualKeyCode::F);
+        let orbit = Orbit::around(Point3::new(0.0, 0.0, 0.0));
+        let fly = Fly::new(orbit.camera(), window.clone());
+        let control = KeySwitcher::new(orbit, fly, KeyCode::KeyF);
 
-        let sky = Sky::new(&wgpu.device, wgpu.swap_chain_format)?;
         let shape = Box::new(Sphere::new(Point3::new(0.0, 0.0, 0.0), 1.0));
 
+        info!("Initialized app");
         Ok(Self {
             window,
-            wgpu,
-
-            control: switcher,
+            gpu,
+            renderer,
+            control,
             fps_timer: FpsTimer::new(),
             last_update: Instant::now(),
-
-            sky,
             shape,
         })
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) -> Result<()> {
+        match event {
+            WindowEvent::CloseRequested
+            | WindowEvent::KeyboardInput {
+                event: KeyEvent {
+                    physical_key: PhysicalKey::Code(KeyCode::Escape),
+                    state: ElementState::Pressed,
+                    ..
+                },
+                ..
+            } => event_loop.exit(),
+            WindowEvent::Resized(size) => self.gpu.resize(size),
+            WindowEvent::RedrawRequested => {
+                self.update();
+                self.draw()?;
+                self.window.request_redraw();
+            }
+            event => self.control.window_event(&event),
+        }
+
+        Ok(())
     }
 
     fn update(&mut self) {
@@ -112,82 +149,46 @@ impl App {
     }
 
     fn draw(&mut self) -> Result<()> {
-        self.fps_timer.register_frame();
-        if let Some(fps) = self.fps_timer.report_fps() {
-            self.window.set_title(&format!("{} ({:.1} fps)", WINDOW_TITLE, fps))
+        if let Some(fps) = self.fps_timer.register_frame() {
+            self.window.set_title(&format!("{WINDOW_TITLE} ({fps:.1} fps)"));
         }
 
-        let frame = self.wgpu.swap_chain
-            .get_current_frame()
-            .context("Failed to acquire next swap chain texture")?
-            .output;
+        let Some(frame) = self.gpu.next_frame()? else { return Ok(()) };
+        let view = frame.texture.create_view(&Default::default());
+        self.renderer.draw(&self.gpu, &view, &self.control.camera());
+        self.window.pre_present_notify();
+        self.gpu.queue.present(frame);
 
-        let draw_ctx = DrawContext {
-            queue: &self.wgpu.queue,
-            device: &self.wgpu.device,
-            frame: &frame,
-            depth_buffer: &self.wgpu.depth_buffer,
-        };
-
-        self.sky.dome().draw(draw_ctx, &self.control.camera());
-
-        self.window.request_redraw();
         Ok(())
     }
 }
-
-impl EventHandler for App {
-    fn handle_event(&mut self, e: &Event<()>) -> EventResponse {
-        if let Event::WindowEvent {
-            event: WindowEvent::Resized(new_size),
-            ..
-        } = e
-        {
-            self.wgpu.recreate_swap_chain(*new_size);
-            self.control.projection_mut().set_aspect_ratio(new_size.width, new_size.height);
-            trace!("Window dimension changed to {:?}", new_size);
-            return EventResponse::Break;
-        }
-
-        crate::event::handle_with(e, &mut [&mut QuitHandler, &mut self.control])
-    }
-}
-
 
 
 /// How often the FPS are reported. Longer times lead to more delay and more
 /// smoothing.
 const REPORT_INTERVAL: Duration = Duration::from_millis(250);
 
-pub(crate) struct FpsTimer {
+struct FpsTimer {
     last_report: Instant,
     frames_since_last_report: u32,
 }
 
 impl FpsTimer {
     fn new() -> Self {
-        Self {
-            last_report: Instant::now(),
-            frames_since_last_report: 0,
-        }
+        Self { last_report: Instant::now(), frames_since_last_report: 0 }
     }
 
-    fn register_frame(&mut self) {
+    /// Registers a frame and returns `Some(fps)` every `REPORT_INTERVAL`.
+    fn register_frame(&mut self) -> Option<f64> {
         self.frames_since_last_report += 1;
-    }
-
-    /// Returns `Some(fps)` every `REPORT_INTERVAL`.
-    pub(crate) fn report_fps(&mut self) -> Option<f64> {
         let elapsed = self.last_report.elapsed();
-        if elapsed >= REPORT_INTERVAL {
-            let fps = self.frames_since_last_report as f64 / elapsed.as_secs_f64();
-            self.last_report = Instant::now();
-            self.frames_since_last_report = 0;
-
-            Some(fps)
-        } else {
-            None
+        if elapsed < REPORT_INTERVAL {
+            return None;
         }
+
+        let fps = self.frames_since_last_report as f64 / elapsed.as_secs_f64();
+        self.last_report = Instant::now();
+        self.frames_since_last_report = 0;
+        Some(fps)
     }
 }
-

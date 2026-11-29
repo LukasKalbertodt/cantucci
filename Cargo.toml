@@ -5,25 +5,17 @@ authors = [
     "Lukas Kalbertodt <lukas.kalbertodt@gmail.com>",
     "Julian Kniephoff <me@juliankniephoff.com>",
 ]
-edition = "2018"
+edition = "2024"
 
 [profile.dev]
 opt-level = 1
 
-# Old x11-dl does UB (null deref for offset calc), which trips debug UB checks.
-[profile.dev.package.x11-dl]
-debug-assertions = false
-
 [dependencies]
-anyhow = "1"
-bytemuck = "1"
+anyhow = "1.0.105"
+bytemuck = { version = "1.25.2", features = ["derive"] }
 cgmath = "0.18.0"
-env_logger = "0.8.0"
-futures = "0.3"
-log = "0.4.0"
-wgpu = "0.6"
-winit = "0.24"
-
-[build-dependencies]
-anyhow = "1"
-shaderc = "0.7"
+env_logger = "0.11.12"
+log = "0.4.35"
+pollster = "1.0.3"
+wgpu = "30.0.2"
+winit = "0.30.13"

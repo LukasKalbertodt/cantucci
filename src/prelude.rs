@@ -1,4 +1,4 @@
-#![allow(unused_imports)]   // TODO
+#![allow(unused_imports)]
 
-pub(crate) use log::{trace, debug, info, warn, error};
-pub(crate) use anyhow::{anyhow, bail, Context as _, Error, Result};
+pub(crate) use anyhow::{Context as _, Error, Result, anyhow, bail};
+pub(crate) use log::{debug, error, info, trace, warn};

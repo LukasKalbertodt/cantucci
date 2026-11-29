@@ -1,5 +1,0 @@
-[build]
-rustflags = "-C target-cpu=native"
-
-[env]
-SHADERC_LIB_DIR = "/home/lukas/.local/lib/shaderc"

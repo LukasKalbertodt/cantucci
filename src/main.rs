@@ -1,24 +1,18 @@
-#[macro_use] mod util;
 mod app;
-mod prelude;
 mod camera;
 mod control;
-mod event;
+mod gpu;
 mod math;
+mod prelude;
+mod renderer;
 mod shape;
-mod sky;
-mod wgpu;
 
 
 fn main() {
-    // Init logger implementation
     env_logger::init();
 
-    // Create whole app and run it, if it succeeds
-    let res = futures::executor::block_on(app::run());
-
-    // Pretty print error chain
-    if let Err(e) = res {
-        eprintln!("Cantucci error: {:?}", e);
+    if let Err(e) = app::run() {
+        eprintln!("Cantucci error: {e:?}");
+        std::process::exit(1);
     }
 }

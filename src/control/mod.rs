@@ -1,169 +1,164 @@
-use winit::event::{ElementState, Event, KeyboardInput, VirtualKeyCode, WindowEvent};
+use std::collections::HashMap;
 
-use crate::{
-    camera::{Camera, Projection},
-    event::{EventHandler, EventResponse},
-    math::lerp,
-    shape::Shape,
+use winit::{
+    event::{DeviceEvent, ElementState, KeyEvent, WindowEvent},
+    keyboard::{KeyCode, PhysicalKey},
 };
+
+use crate::{camera::Camera, math::lerp, shape::Shape};
 
 mod fly;
 mod orbit;
 
-pub use self::fly::*;
-pub use self::orbit::*;
+pub(crate) use self::{fly::Fly, orbit::Orbit};
 
-/// Types that manage an internal camera and change its properties as reaction
-/// to input events.
-pub trait CamControl: EventHandler {
-    /// Returns the internal camera
+
+/// Types that manage a camera and change it in reaction to input events.
+pub(crate) trait CamControl {
     fn camera(&self) -> Camera;
 
-    /// Returns a mutable reference to the camera's projection properties. This
-    /// should only be called to change the projection. To use the projection
-    /// for rendering, call `camera()` instead.
-    fn projection_mut(&mut self) -> &mut Projection;
+    /// Is called every frame. `delta` is the time in seconds since the last
+    /// call.
+    fn update(&mut self, delta: f32, shape: &dyn Shape);
 
-    /// Is called regularly to update the internal camera. `delta` is the time
-    /// in seconds since the last time this method was called.
-    fn update(&mut self, _delta: f32, _shape: &dyn Shape) {}
+    fn window_event(&mut self, event: &WindowEvent);
 
-    /// Returns `self` as `EventHandler` trait object.
-    #[allow(dead_code)]
-    fn as_event_handler(&mut self) -> &mut dyn EventHandler;
+    fn device_event(&mut self, _event: &DeviceEvent) {}
 
-    /// Adjusts the internal camera to match the given one as close as
-    /// possible (it might not be completely possible). This is used for
-    /// a smooth transition between two controls.
-    ///
-    /// *Note*: this only refers to the position and direction of the camera,
-    /// not to projection parameters.
+    /// Adjusts the camera to match the given one as closely as possible. Used
+    /// for a smooth transition between two controls.
     fn match_view(&mut self, other: &Camera);
 
-    /// Is called when the control is activated
     fn on_control_gain(&mut self) {}
 
-    /// Is called when the control is deactivated
     fn on_control_loss(&mut self) {}
 }
 
-pub struct KeySwitcher<A, B> {
+/// Switches between two controls when `switch_key` is pressed, smoothly
+/// transitioning between the two cameras.
+pub(crate) struct KeySwitcher<A, B> {
     first: A,
     second: B,
-    switch_key: VirtualKeyCode,
+    switch_key: KeyCode,
     first_active: bool,
 
-    /// How much the first camera influences the final camera (between 1.0
-    /// and 0.0).
+    /// How much the first camera influences the final camera (`0..=1`).
     amount_first: f32,
 }
 
 impl<A: CamControl, B: CamControl> KeySwitcher<A, B> {
-    pub fn new(first: A, second: B, switch_key: VirtualKeyCode) -> Self {
-        KeySwitcher {
-            first,
-            second,
-            switch_key,
-            first_active: true,
-            amount_first: 1.0,
-        }
+    pub(crate) fn new(first: A, second: B, switch_key: KeyCode) -> Self {
+        Self { first, second, switch_key, first_active: true, amount_first: 1.0 }
     }
-}
 
-impl<A: CamControl, B: CamControl> EventHandler for KeySwitcher<A, B> {
-    fn handle_event(&mut self, e: &Event<()>) -> EventResponse {
-        match e {
-            Event::WindowEvent {
-                event: WindowEvent::KeyboardInput {
-                    input: KeyboardInput {
-                        virtual_keycode: Some(key),
-                        state: ElementState::Pressed,
-                        ..
-                    },
-                    ..
-                },
-                ..
-            } if *key == self.switch_key => {
-                match self.first_active {
-                    true => {
-                        self.second.match_view(&self.first.camera());
-                        self.second
-                            .projection_mut()
-                            .set_aspect_ratio_from(&self.first.camera().projection);
-                        self.first.on_control_loss();
-                        self.second.on_control_gain();
-                    }
-                    false => {
-                        self.first.match_view(&self.second.camera());
-                        self.first
-                            .projection_mut()
-                            .set_aspect_ratio_from(&self.second.camera().projection);
-                        self.second.on_control_loss();
-                        self.first.on_control_gain();
-                    }
-                }
-                self.first_active = !self.first_active;
-
-                EventResponse::Break
-            }
-            e if self.first_active => self.first.handle_event(e),
-            e => self.second.handle_event(e),
-        }
+    fn active(&mut self) -> &mut dyn CamControl {
+        if self.first_active { &mut self.first } else { &mut self.second }
     }
 }
 
 impl<A: CamControl, B: CamControl> CamControl for KeySwitcher<A, B> {
     fn camera(&self) -> Camera {
+        let (a, b) = (self.first.camera(), self.second.camera());
         // FIXME: the lerped direction vector could be zero ...
         Camera::new(
-            lerp(
-                self.second.camera().position,
-                self.first.camera().position,
-                self.amount_first,
-            ),
-            lerp(
-                self.second.camera().direction(),
-                self.first.camera().direction(),
-                self.amount_first,
-            ),
-            match self.first_active {
-                true => self.first.camera().projection,
-                false => self.second.camera().projection,
-            }
+            lerp(b.position, a.position, self.amount_first),
+            lerp(b.direction(), a.direction(), self.amount_first),
         )
-    }
-
-    fn projection_mut(&mut self) -> &mut Projection {
-        match self.first_active {
-            true => self.first.projection_mut(),
-            false => self.second.projection_mut(),
-        }
     }
 
     fn update(&mut self, delta: f32, shape: &dyn Shape) {
         const TRANSITION_DURATION: f32 = 0.3;
 
-        self.amount_first += (delta / TRANSITION_DURATION) * if self.first_active {
-            1.0
-        } else {
-            -1.0
-        };
-        self.amount_first = self.amount_first.clamp(0.0, 1.0);
-
-        match self.first_active {
-            true => self.first.update(delta, shape),
-            false => self.second.update(delta, shape),
-        }
+        let sign = if self.first_active { 1.0 } else { -1.0 };
+        self.amount_first = (self.amount_first + sign * delta / TRANSITION_DURATION)
+            .clamp(0.0, 1.0);
+        self.active().update(delta, shape);
     }
 
-    fn as_event_handler(&mut self) -> &mut dyn EventHandler {
-        self
+    fn window_event(&mut self, event: &WindowEvent) {
+        if let WindowEvent::KeyboardInput {
+            event: KeyEvent {
+                physical_key: PhysicalKey::Code(key),
+                state: ElementState::Pressed,
+                repeat: false,
+                ..
+            },
+            ..
+        } = event
+            && *key == self.switch_key
+        {
+            let current = self.active().camera();
+            self.active().on_control_loss();
+            self.first_active = !self.first_active;
+            self.active().match_view(&current);
+            self.active().on_control_gain();
+            return;
+        }
+
+        self.active().window_event(event);
+    }
+
+    fn device_event(&mut self, event: &DeviceEvent) {
+        self.active().device_event(event);
     }
 
     fn match_view(&mut self, other: &Camera) {
-        match self.first_active {
-            true => self.first.match_view(other),
-            false => self.second.match_view(other),
+        self.active().match_view(other);
+    }
+}
+
+/// Tracks which actions are currently held down. Keyed by physical key, so
+/// that a release always matches its press, regardless of layout or
+/// modifiers changing in between.
+pub(crate) struct HeldKeys<A>(HashMap<PhysicalKey, A>);
+
+impl<A: Copy + PartialEq> HeldKeys<A> {
+    pub(crate) fn new() -> Self {
+        Self(HashMap::new())
+    }
+
+    /// Handles window events relevant for held keys. `map` maps a key press to
+    /// an action. Returns `true` if the event was a key event mapped to an
+    /// action.
+    pub(crate) fn handle(
+        &mut self,
+        event: &WindowEvent,
+        map: impl FnOnce(&KeyEvent) -> Option<A>,
+    ) -> bool {
+        match event {
+            WindowEvent::KeyboardInput { event, .. } => match event.state {
+                ElementState::Pressed if !event.repeat => match map(event) {
+                    Some(action) => {
+                        self.0.insert(event.physical_key, action);
+                        true
+                    }
+                    None => false,
+                },
+                ElementState::Pressed => false,
+                ElementState::Released => self.0.remove(&event.physical_key).is_some(),
+            },
+            WindowEvent::Focused(false) => {
+                self.0.clear();
+                false
+            }
+            _ => false,
         }
+    }
+
+    pub(crate) fn is_held(&self, action: A) -> bool {
+        self.0.values().any(|&a| a == action)
+    }
+
+    /// Returns `1`, `0` or `-1` depending on which of the two actions are held.
+    pub(crate) fn axis(&self, pos: A, neg: A) -> f32 {
+        self.is_held(pos) as i8 as f32 - self.is_held(neg) as i8 as f32
+    }
+}
+
+/// Returns the physical key code of the event, if any.
+pub(crate) fn key_code(event: &KeyEvent) -> Option<KeyCode> {
+    match event.physical_key {
+        PhysicalKey::Code(code) => Some(code),
+        PhysicalKey::Unidentified(_) => None,
     }
 }
